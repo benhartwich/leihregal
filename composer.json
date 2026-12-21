@@ -12,7 +12,7 @@
         "chillerlan/php-qrcode": "^6.0.1",
         "laravel/framework": "^13.46.0",
         "laravel/tinker": "^3.2.0",
-        "livewire/livewire": "^4.4.12",
+        "livewire/livewire": "^4.4.13",
         "livewire/volt": "^1.11.2",
         "minishlink/web-push": "^11.0.1",
         "picqer/php-barcode-generator": "^3.3.1"
