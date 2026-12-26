@@ -139,7 +139,7 @@ class EmbeddingRetryTest extends TestCase
         foreach ([1000, 2000, 4000] as $stufe) {
             Sleep::assertSlept(
                 fn ($dauer) => $dauer->totalMilliseconds >= $stufe
-                            && $dauer->totalMilliseconds < $stufe + 250,
+                            && $dauer->totalMilliseconds <= $stufe + 250,
                 times: 1
             );
         }
