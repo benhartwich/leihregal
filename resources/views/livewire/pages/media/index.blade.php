@@ -69,6 +69,11 @@ new #[Layout('layouts.app')] class extends Component
     <div class="flex items-center justify-between">
         <h1 class="text-xl font-semibold text-gray-900">Mediathek</h1>
         @if(auth()->user()->isKurator())
+            <div class="flex items-center gap-3">
+            <a href="{{ route('media.import') }}" wire:navigate
+               class="text-sm text-blue-600 hover:underline whitespace-nowrap">
+                Mehrere erfassen
+            </a>
             <a href="{{ route('media.create') }}" wire:navigate
                class="inline-flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -76,6 +81,7 @@ new #[Layout('layouts.app')] class extends Component
                 </svg>
                 Medium hinzufügen
             </a>
+            </div>
         @endif
     </div>
 

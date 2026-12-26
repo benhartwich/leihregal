@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use App\Support\Isbn;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -174,27 +175,129 @@ class GoogleBooksService
 
             $info = $response->json('items.0.volumeInfo') ?? [];
 
-            $coverUrl = null;
-            foreach (['extraLarge', 'large', 'medium', 'small', 'thumbnail', 'smallThumbnail'] as $size) {
-                if (! empty($info['imageLinks'][$size])) {
-                    $coverUrl = str_replace('http://', 'https://', $info['imageLinks'][$size]);
-                    break;
-                }
-            }
-
-            return [
-                'title'       => $info['title'] ?? null,
-                'author'      => isset($info['authors']) ? implode(', ', $info['authors']) : null,
-                'publisher'   => $info['publisher'] ?? null,
-                'year'        => isset($info['publishedDate']) ? (int) substr($info['publishedDate'], 0, 4) : null,
-                'language'    => $info['language'] ?? 'de',
-                'cover_url'   => $coverUrl,
-                'description' => $info['description'] ?? null,
-            ];
+            return $this->ausVolumeInfo($info);
         } catch (\Throwable $e) {
             Log::warning('GoogleBooksService lookup failed', ['isbn' => $isbn, 'error' => $e->getMessage()]);
             return null;
         }
+    }
+
+    /**
+     * Sucht eine Ausgabe über Titel und Autor/in, wenn keine ISBN vorliegt –
+     * etwa bei Medien, die vom Buchrücken abgelesen wurden.
+     *
+     * Zurückgegeben wird nur, was zum gesuchten Titel passt: Google Books
+     * liefert zu fast jeder Anfrage irgendein Buch, und ein falscher Treffer
+     * im Bestand ist schlimmer als keiner.
+     */
+    public function sucheTitel(string $titel, ?string $autor = null): ?array
+    {
+        $ohneZeichen = fn (?string $s) => trim(str_replace('"', ' ', (string) $s));
+        $titel       = $ohneZeichen($titel);
+        $autor       = $ohneZeichen($autor);
+
+        if ($titel === '') {
+            return null;
+        }
+
+        try {
+            $params = [
+                'q'          => 'intitle:"' . $titel . '"' . ($autor !== '' ? ' inauthor:"' . $autor . '"' : ''),
+                'maxResults' => 5,
+                'printType'  => 'books',
+            ];
+            if ($this->apiKey) {
+                $params['key'] = $this->apiKey;
+            }
+
+            $response = Http::timeout(8)->get('https://www.googleapis.com/books/v1/volumes', $params);
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            foreach ($response->json('items') ?? [] as $eintrag) {
+                $info = $eintrag['volumeInfo'] ?? [];
+
+                if (! $this->titelPasst($titel, $info) || ! $this->autorPasst($autor, $info['authors'] ?? [])) {
+                    continue;
+                }
+
+                $isbn = collect($info['industryIdentifiers'] ?? [])
+                    ->map(fn ($k) => Isbn::normalisieren($k['identifier'] ?? null))
+                    ->filter()
+                    ->first();
+
+                return $this->ausVolumeInfo($info) + ['isbn' => $isbn];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('GoogleBooksService Titelsuche fehlgeschlagen', ['error' => $e->getMessage()]);
+        }
+
+        return null;
+    }
+
+    private function titelPasst(string $gesucht, array $info): bool
+    {
+        $gesucht = $this->vergleichsform($gesucht);
+        $titel   = $this->vergleichsform($info['title'] ?? '');
+        $lang    = $this->vergleichsform(($info['title'] ?? '') . ' ' . ($info['subtitle'] ?? ''));
+
+        if ($titel === '' || $gesucht === '') {
+            return false;
+        }
+
+        foreach ([$titel, $lang] as $kandidat) {
+            similar_text($gesucht, $kandidat, $prozent);
+
+            if ($prozent >= 85) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function autorPasst(string $gesucht, array $autoren): bool
+    {
+        if ($gesucht === '' || $autoren === []) {
+            return true;
+        }
+
+        // Auf Buchrücken steht oft nur der Nachname – ein gemeinsames Wort genügt.
+        $woerter = fn (string $s) => array_filter(
+            explode(' ', $this->vergleichsform($s)),
+            fn ($w) => mb_strlen($w) > 2,
+        );
+
+        return array_intersect($woerter($gesucht), $woerter(implode(' ', $autoren))) !== [];
+    }
+
+    private function vergleichsform(string $text): string
+    {
+        return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text)));
+    }
+
+    /** Übersetzt einen Google-Books-Eintrag in das gemeinsame Datenformat. */
+    private function ausVolumeInfo(array $info): array
+    {
+        $coverUrl = null;
+        foreach (['extraLarge', 'large', 'medium', 'small', 'thumbnail', 'smallThumbnail'] as $size) {
+            if (! empty($info['imageLinks'][$size])) {
+                $coverUrl = str_replace('http://', 'https://', $info['imageLinks'][$size]);
+                break;
+            }
+        }
+
+        return [
+            'title'       => $info['title'] ?? null,
+            'author'      => isset($info['authors']) ? implode(', ', $info['authors']) : null,
+            'publisher'   => $info['publisher'] ?? null,
+            'year'        => isset($info['publishedDate']) ? (int) substr($info['publishedDate'], 0, 4) : null,
+            'language'    => $info['language'] ?? 'de',
+            'cover_url'   => $coverUrl,
+            'description' => $info['description'] ?? null,
+        ];
     }
 
     // ── OpenLibrary ───────────────────────────────────────────────────────────

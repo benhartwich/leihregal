@@ -84,6 +84,10 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('medien/neu', 'pages.media.create')
             ->name('media.create');
 
+        // Bestandsaufnahme per Regalfoto oder CSV
+        Volt::route('medien/import', 'pages.media.import')
+            ->name('media.import');
+
         Volt::route('medien/{media}/bearbeiten', 'pages.media.edit')
             ->name('media.edit');
     });

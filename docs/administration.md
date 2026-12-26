@@ -152,6 +152,29 @@ können. Praktisch, sobald der Bestand über mehrere Räume verteilt ist.
 
 ---
 
+## Bestandsaufnahme
+
+Unter **Medien → Mehrere erfassen** nehmen Kurator:innen viele Medien auf
+einmal auf. Beide Wege füllen dieselbe Liste; angelegt wird nur, was darin
+angehakt ist.
+
+- **Regalfoto** – braucht `ANTHROPIC_API_KEY`. Das Modell steht in
+  `ANTHROPIC_VISION_MODEL` (Vorgabe `claude-opus-5-5`). Jedes Foto ist ein
+  kostenpflichtiger Aufruf. Es wird vor dem Versand verkleinert, verliert dabei
+  Aufnahmeort und Gerätedaten und wird nach der Auswertung gelöscht.
+- **CSV** – funktioniert ohne Schlüssel. Höchstens 200 Medien je Datei.
+
+**Titeldaten nachschlagen** füllt nur leere Felder. Bei Medien ohne ISBN sucht
+es nach Titel und Autor/in; die gefundene Ausgabe kann von der im Regal
+abweichen und sollte geprüft werden.
+
+Anders als beim einzelnen Erfassen werden bei der Bestandsaufnahme **keine
+Benachrichtigungen** zu Schlagwörtern oder Wünschen verschickt. In die
+Ähnlichkeitssuche kommen die Medien mit dem nächtlichen Lauf von
+`media:backfill-embeddings`, sofort mit `php artisan media:backfill-embeddings`.
+
+---
+
 ## Protokoll
 
 **Admin → Protokoll** zeichnet Kurations- und Admin-Aktionen auf: wer wann was

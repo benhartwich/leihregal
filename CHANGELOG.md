@@ -5,6 +5,14 @@ die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Bestandsaufnahme per Regalfoto: Claude liest die Buchrücken, Google Books
+  ergänzt die Titeldaten, angelegt wird erst nach Bestätigung
+- CSV-Import mit Vorschau, Dublettenprüfung und Erkennung von Trennzeichen und
+  Zeichenkodierung
+- `ANTHROPIC_VISION_MODEL` legt das Modell für die Bilderkennung fest
+
 ## [1.0.0] – 2026-08-26
 
 Erste öffentliche Veröffentlichung. Die Anwendung war zuvor als
