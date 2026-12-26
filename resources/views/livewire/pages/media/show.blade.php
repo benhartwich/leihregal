@@ -187,10 +187,7 @@ new #[Layout('layouts.app')] class extends Component
         $copy = $this->media->replicate();
         $copy->internal_code = Media::generateInternalCode();
         $copy->status        = MediaStatus::Verfuegbar;
-        $copy->copy_number   = (Media::where('isbn', $this->media->isbn)
-            ->whereNotNull('isbn')
-            ->where('isbn', '!=', '')
-            ->max('copy_number') ?? 1) + 1;
+        $copy->copy_number   = ($this->media->copies()->max('copy_number') ?? 1) + 1;
         $copy->save();
 
         foreach ($this->media->tags as $tag) {
@@ -353,6 +350,12 @@ new #[Layout('layouts.app')] class extends Component
                             <dt class="text-xs text-gray-400 font-medium">ISBN</dt>
                             <dd class="text-gray-700 font-mono text-xs">{{ $media->isbn }}</dd>
                         </div>
+                        @if(($anzahl = $media->copies()->count()) > 1)
+                            <div>
+                                <dt class="text-xs text-gray-400 font-medium">Exemplar</dt>
+                                <dd class="text-gray-700">Nr. {{ $media->copy_number }} ({{ $anzahl }} insgesamt)</dd>
+                            </div>
+                        @endif
                     @endif
                     @if($media->age_recommendation)
                         <div>

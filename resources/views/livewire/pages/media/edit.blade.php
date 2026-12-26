@@ -132,7 +132,8 @@ new #[Layout('layouts.app')] class extends Component
             'author'  => ['nullable', 'string', 'max:255'],
             'publisher' => ['nullable', 'string', 'max:255'],
             'year'    => ['nullable', 'integer', 'min:1800', 'max:' . (date('Y') + 1)],
-            'isbn'    => ['nullable', 'string', 'max:20', 'unique:media,isbn,' . $this->media->id],
+            // Weitere Exemplare teilen sich die ISBN – geprüft wird nur eine geänderte.
+            'isbn'    => ['nullable', 'string', 'max:20', ...($this->isbn === (string) $this->media->isbn ? [] : ['unique:media,isbn'])],
             'language' => ['nullable', 'string', 'max:5'],
             'status'  => ['required', 'in:' . implode(',', array_column(MediaStatus::cases(), 'value'))],
             'location' => ['nullable', 'string', 'max:100'],

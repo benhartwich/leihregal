@@ -13,6 +13,11 @@ die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
   Zeichenkodierung
 - `ANTHROPIC_VISION_MODEL` legt das Modell für die Bilderkennung fest
 
+### Behoben
+
+- „Weiteres Exemplar" scheiterte bei jedem Medium mit ISBN. Mehrere Exemplare
+  lassen sich jetzt anlegen, bearbeiten und per ISBN-Scan zurückgeben
+
 ## [1.0.0] – 2026-08-26
 
 Erste öffentliche Veröffentlichung. Die Anwendung war zuvor als
