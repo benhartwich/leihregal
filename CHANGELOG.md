@@ -17,6 +17,10 @@ die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
 - „Weiteres Exemplar" scheiterte bei jedem Medium mit ISBN. Mehrere Exemplare
   lassen sich jetzt anlegen, bearbeiten und per ISBN-Scan zurückgeben
+- Empfehlungen und Quartalsbericht werteten einen Stern als bestes Urteil und
+  ließen den Daumen von der Rückgabe außer Acht
+- Rückgabe: „Ohne Bewertung" speicherte die Bewertung trotzdem, und früher
+  vergebene Sterne gingen verloren
 
 ## [1.0.0] – 2026-08-26
 
