@@ -47,6 +47,10 @@ return [
         // und lief in den Diensten gegen eine typisierte Eigenschaft.
         'key'   => (string) env('ANTHROPIC_API_KEY', ''),
         'model' => (string) env('ANTHROPIC_MODEL', 'claude-haiku-4-5-20251001'),
+
+        // Bilderkennung für die Bestandsaufnahme per Regalfoto. Kleine Schrift auf
+        // Buchrücken verlangt ein stärkeres Modell als die Textfunktionen.
+        'vision_model' => (string) env('ANTHROPIC_VISION_MODEL', 'claude-opus-5-5'),
     ],
 
     /*

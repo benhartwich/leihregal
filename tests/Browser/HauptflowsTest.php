@@ -194,4 +194,28 @@ class HauptflowsTest extends DuskTestCase
                 ->assertSee('Aktuelles Passwort');
         });
     }
+
+    /** Das Anlegen läuft als Schleife im Browser – Feature-Tests sehen sie nicht. */
+    public function test_bestandsaufnahme_per_csv(): void
+    {
+        $kurator = User::factory()->kurator()->create();
+        $datei   = tempnam(sys_get_temp_dir(), 'bestand') . '.csv';
+        file_put_contents($datei, "Titel;Autor\nErstes Buch;A\nZweites Buch;B\nDrittes Buch;C\n");
+
+        $this->browse(function (Browser $browser) use ($kurator, $datei) {
+            $browser->loginAs($kurator)
+                ->visit('/medien')
+                ->clickLink('Mehrere erfassen')
+                ->waitForText('Bestandsaufnahme')
+                ->attach('input[accept=".csv,.txt"]', $datei)
+                ->pause(1000)
+                ->press('Einlesen')
+                ->waitForText('3 Medien eingelesen', 10)
+                ->press('Ausgewählte anlegen (3)')
+                ->waitForText('3 Medien angelegt', 15);
+        });
+
+        unlink($datei);
+        $this->assertSame(3, Media::count());
+    }
 }
