@@ -30,7 +30,7 @@ new #[Layout('layouts.app')] class extends Component
         if (! $code) return;
 
         $service = app(LoanService::class);
-        $media   = $service->findMediaByCode($code);
+        $media   = $service->findMediaByCode($code, auth()->user());
 
         if (! $media) {
             $this->message = "Code \"$code\" wurde nicht gefunden.";

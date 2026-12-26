@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Media;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -30,7 +31,9 @@ class CoverImageService
         $resized = $this->resize($contents);
         if (! $resized) return null;
 
-        if ($oldPath) {
+        // Exemplare desselben Titels teilen sich die Datei. Gelöscht wird sie
+        // erst, wenn sie außer dem gerade bearbeiteten Medium niemand nutzt.
+        if ($oldPath && Media::where('cover_path', $oldPath)->count() <= 1) {
             Storage::disk('public')->delete($oldPath);
         }
         $filename = 'covers/' . uniqid() . '.jpg';

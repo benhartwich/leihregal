@@ -360,9 +360,13 @@ class LoanService
     }
 
     /**
-     * Find a media by internal_code.
+     * Find a media by internal_code or ISBN.
+     *
+     * Eine ISBN kann für mehrere Exemplare stehen. Vorrang hat das Exemplar,
+     * das $user gerade ausgeliehen hat – wer es scannt, will es zurückgeben –,
+     * dann ein für $user bereitliegendes, dann ein verfügbares.
      */
-    public function findMediaByCode(string $code): ?Media
+    public function findMediaByCode(string $code, ?User $user = null): ?Media
     {
         $upper = strtoupper(trim($code));
 
@@ -377,9 +381,29 @@ class LoanService
         $byCodeStripped = Media::whereRaw("REPLACE(internal_code, '-', '') = ?", [$normalized])->first();
         if ($byCodeStripped) return $byCodeStripped;
 
-        // ISBN match: prefer available copy, fall back to first
-        return Media::whereRaw("REPLACE(REPLACE(isbn, '-', ''), ' ', '') = ?", [$normalized])
-            ->orderByRaw("CASE status WHEN 'verfuegbar' THEN 0 ELSE 1 END")
-            ->first();
+        $exemplare = Media::whereRaw("REPLACE(REPLACE(isbn, '-', ''), ' ', '') = ?", [$normalized])
+            ->orderByRaw("CASE status WHEN 'verfuegbar' THEN 0 WHEN 'ausgeliehen' THEN 1 WHEN 'reserviert' THEN 2 ELSE 3 END")
+            ->orderBy('copy_number')
+            ->get();
+
+        if ($user && $exemplare->count() > 1) {
+            $ids = $exemplare->modelKeys();
+
+            $eigenes = Loan::whereIn('media_id', $ids)
+                ->where('user_id', $user->id)
+                ->whereNull('returned_at')
+                ->oldest('due_at')
+                ->value('media_id')
+                ?? Reservation::whereIn('media_id', $ids)
+                    ->where('user_id', $user->id)
+                    ->where('status', ReservationStatus::Bereit)
+                    ->value('media_id');
+
+            if ($eigenes) {
+                return $exemplare->find($eigenes);
+            }
+        }
+
+        return $exemplare->first();
     }
 }
