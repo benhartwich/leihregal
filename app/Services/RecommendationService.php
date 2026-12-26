@@ -86,9 +86,25 @@ class RecommendationService
             return null;
         }
 
-        $bewertungen = MediaReview::where('user_id', $user->id)
+        // Der jüngste Daumen je Medium; vergebene Sterne gehen vor, weil sie
+        // ausdrücklich und nachträglich änderbar sind.
+        $urteile = Loan::where('user_id', $user->id)
+            ->whereNotNull('returned_at')
+            ->whereNotNull('rating')
+            ->orderBy('returned_at')
+            ->orderBy('id')
+            ->pluck('rating', 'media_id')
+            ->map(fn ($daumen) => (int) $daumen)
+            ->all();
+
+        $sterne = MediaReview::where('user_id', $user->id)
             ->whereIn('media_id', $historie)
+            ->whereNotNull('rating')
             ->pluck('rating', 'media_id');
+
+        foreach ($sterne as $mediaId => $wert) {
+            $urteile[$mediaId] = MediaReview::urteil((int) $wert);
+        }
 
         $vektoren = DB::table('media_embeddings')
             ->whereIn('media_id', $historie)
@@ -109,7 +125,7 @@ class RecommendationService
                 continue;
             }
 
-            $gewicht = match ($bewertungen[$zeile->media_id] ?? null) {
+            $gewicht = match ($urteile[$zeile->media_id] ?? null) {
                 1       => self::GEWICHT_GUT,
                 0       => self::GEWICHT_SCHLECHT,
                 default => self::GEWICHT_NEUTRAL,

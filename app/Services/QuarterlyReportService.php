@@ -158,12 +158,23 @@ class QuarterlyReportService
     private function bewertungskennzahlen(CarbonImmutable $von, CarbonImmutable $bis): array
     {
         $bewertungen = MediaReview::whereBetween('created_at', [$von, $bis])->get();
-        $mitNote     = $bewertungen->whereNotNull('rating');
+        $paar        = fn ($eintrag) => $eintrag->user_id . '-' . $eintrag->media_id;
+        $rezensiert  = $bewertungen->keyBy($paar);
+
+        // Daumen von der Rückgabe zählen mit, aber nicht doppelt, wenn dieselbe
+        // Person das Medium im Zeitraum auch rezensiert hat.
+        $daumen = Loan::whereBetween('returned_at', [$von, $bis])
+            ->whereNotNull('rating')
+            ->get(['user_id', 'media_id', 'rating'])
+            ->reject(fn ($ausleihe) => $rezensiert->has($paar($ausleihe)));
+
+        $urteile = $bewertungen->map(fn ($b) => MediaReview::urteil($b->rating))
+            ->concat($daumen->map(fn ($a) => (int) $a->rating));
 
         return [
-            'gesamt'   => $bewertungen->count(),
-            'positiv'  => $mitNote->where('rating', 1)->count(),
-            'negativ'  => $mitNote->where('rating', 0)->count(),
+            'gesamt'   => $urteile->count(),
+            'positiv'  => $urteile->filter(fn ($u) => $u === 1)->count(),
+            'negativ'  => $urteile->filter(fn ($u) => $u === 0)->count(),
         ];
     }
 }

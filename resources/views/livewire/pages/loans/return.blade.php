@@ -34,16 +34,36 @@ new #[Layout('layouts.app')] class extends Component
         $this->loan = $loan->load('media');
 
         // Pre-fill if user already has a review for this medium
-        $existingReview = MediaReview::where('media_id', $loan->media_id)
+        if ($this->istEigene()) {
+            $this->reviewText = $this->eigeneRezension()?->review ?? '';
+        }
+    }
+
+    /** Bewerten kann nur, wer das Medium selbst hatte – nicht, wer es zurückbucht. */
+    private function istEigene(): bool
+    {
+        return $this->loan->user_id === auth()->id();
+    }
+
+    private function eigeneRezension(): ?MediaReview
+    {
+        return MediaReview::where('media_id', $this->loan->media_id)
             ->where('user_id', auth()->id())
             ->first();
-        if ($existingReview) {
-            $this->reviewText = $existingReview->review ?? '';
-        }
     }
 
     public function returnNow(): void
     {
+        $this->validate([
+            'rating'     => ['nullable', 'integer', 'in:0,1'],
+            'comment'    => ['nullable', 'string', 'max:2000'],
+            'reviewText' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if (! $this->istEigene()) {
+            $this->rating = null;
+        }
+
         if ($this->reportDamage) {
             $this->validate([
                 'damageDescription' => ['required', 'string', 'min:5', 'max:2000'],
@@ -60,17 +80,29 @@ new #[Layout('layouts.app')] class extends Component
             app(LoanService::class)->returnMedia(
                 $this->loan,
                 $this->rating,
-                $this->comment ?: null,
+                $this->rating !== null ? (trim($this->comment) ?: null) : null,
             );
 
-            if (trim($this->reviewText) !== '') {
-                MediaReview::updateOrCreate(
-                    ['media_id' => $mediaId, 'user_id' => auth()->id()],
-                    [
-                        'rating' => $this->rating === 1 ? 5 : ($this->rating === 0 ? 2 : null),
-                        'review' => trim($this->reviewText),
-                    ],
-                );
+            if ($this->rating !== null) {
+                $rezension = $this->eigeneRezension();
+                $text      = trim($this->reviewText);
+
+                // Ohne Text entsteht keine öffentliche Rezension; der Daumen
+                // steht dann nur an der Ausleihe.
+                if ($rezension || $text !== '') {
+                    $rezension ??= new MediaReview(['media_id' => $mediaId, 'user_id' => auth()->id()]);
+
+                    // Feiner vergebene Sterne bleiben, solange sie zum Daumen passen.
+                    if (MediaReview::urteil($rezension->rating) !== $this->rating) {
+                        $rezension->rating = $this->rating === 1 ? 5 : 2;
+                    }
+
+                    if ($text !== '') {
+                        $rezension->review = $text;
+                    }
+
+                    $rezension->save();
+                }
             }
 
             if ($this->reportDamage && trim($this->damageDescription)) {
@@ -97,6 +129,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function skip(): void
     {
+        $this->rating = null;
         $this->returnNow();
     }
 }; ?>
@@ -143,6 +176,7 @@ new #[Layout('layouts.app')] class extends Component
         <hr class="border-gray-100">
 
         {{-- Rating --}}
+        @if($loan->user_id === auth()->id())
         <div>
             <p class="text-sm font-medium text-gray-700 mb-3">Wie war das Medium? <span class="text-gray-400 font-normal">(optional)</span></p>
             <div class="flex gap-4">
@@ -162,6 +196,8 @@ new #[Layout('layouts.app')] class extends Component
                 </button>
             </div>
         </div>
+
+        @endif
 
         @if($rating !== null)
             <div>

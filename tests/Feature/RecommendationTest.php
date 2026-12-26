@@ -126,7 +126,7 @@ class RecommendationTest extends TestCase
         MediaReview::create([
             'media_id' => $abgelehnt->id,
             'user_id'  => $user->id,
-            'rating'   => 0,
+            'rating'   => 1,
         ]);
 
         $profil = app(RecommendationService::class)->interessenprofil($user);
@@ -149,13 +149,40 @@ class RecommendationTest extends TestCase
         $this->abgeschlosseneAusleihe($user, $gemocht);
         $this->abgeschlosseneAusleihe($user, $neutral);
 
-        MediaReview::create(['media_id' => $gemocht->id, 'user_id' => $user->id, 'rating' => 1]);
+        MediaReview::create(['media_id' => $gemocht->id, 'user_id' => $user->id, 'rating' => 5]);
 
         $werte = unpack('f*', app(RecommendationService::class)->interessenprofil($user));
 
         // Dimension 0 (bewertet, Gewicht 2) muss stärker wiegen als
         // Dimension 1 (unbewertet, Gewicht 1).
         $this->assertGreaterThan($werte[2], $werte[1]);
+    }
+
+    public function test_daumen_bei_der_rueckgabe_wirkt_ohne_rezension(): void
+    {
+        $user  = User::factory()->create();
+        $media = Media::factory()->create();
+        $this->embedding($media, 0);
+
+        $dienst = app(LoanService::class);
+        $dienst->returnMedia($dienst->borrow($media, $user), rating: 0);
+
+        $werte = unpack('f*', app(RecommendationService::class)->interessenprofil($user));
+        $this->assertLessThan(0, $werte[1]);
+    }
+
+    public function test_sterne_gehen_dem_daumen_vor(): void
+    {
+        $user  = User::factory()->create();
+        $media = Media::factory()->create();
+        $this->embedding($media, 0);
+
+        $dienst = app(LoanService::class);
+        $dienst->returnMedia($dienst->borrow($media, $user), rating: 0);
+        MediaReview::create(['media_id' => $media->id, 'user_id' => $user->id, 'rating' => 4]);
+
+        $werte = unpack('f*', app(RecommendationService::class)->interessenprofil($user));
+        $this->assertGreaterThan(0, $werte[1]);
     }
 
     public function test_profil_ist_normalisiert(): void
